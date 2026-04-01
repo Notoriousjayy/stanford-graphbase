@@ -1,0 +1,67 @@
+@startuml
+title Doubly-Linked List Priority Queue: Interaction Sequence
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, V
+  **Key message:** The sentinel-headed doubly-linked list
+  keeps nodes sorted by distance; backward walking finds
+  the correct insertion point for each enlist/reenlist.
+end note
+
+actor Caller
+participant "D-List Queue" as Q
+participant "Sentinel\nHead" as Head
+participant "Vertex" as V
+
+== Initialization ==
+Caller -> Q: init_dlist(d)
+activate Q
+Q -> Head: llink = rlink = head
+Q -> Head: dist = d − 1
+Q --> Caller: ready
+
+== Enlist (sorted insert) ==
+Caller -> Q: enlist(v, d)
+Q -> Q: walk backward by dist
+Q -> V: set dist = d
+Q -> Head: splice after found position
+Q --> Caller: queued
+
+note right of Q
+  Walking backward from the tail
+  finds the correct sorted position
+  in one pass.
+end note
+
+== Reenlist (move to new position) ==
+Caller -> Q: reenlist(v, d)
+Q -> Head: unlink v from current position
+Q -> Q: walk backward for new d
+Q -> V: set dist = d
+Q -> Head: splice at new position
+Q --> Caller: requeued
+
+== Delete First (extract minimum) ==
+Caller -> Q: del_first()
+alt queue empty
+  Q --> Caller: NULL
+else has nodes
+  Q -> Head: unlink first node after sentinel
+  Q --> Caller: Vertex* (minimum)
+end
+deactivate Q
+@enduml

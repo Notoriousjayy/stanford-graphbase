@@ -1,0 +1,48 @@
+@startuml
+title gb_unif_rand(): Sequence for Rejection-Based Uniform Sampling
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, PRNG
+  **Key message:** The rejection bound ensures every
+  value in [0, m) is equally likely, avoiding the
+  modulo bias that would occur if the raw 31-bit
+  range were simply reduced by mod m.
+end note
+
+actor Caller
+participant "gb_unif_rand" as URand
+participant "PRNG\ngb_next_rand" as PRNG
+
+Caller -> URand: gb_unif_rand(m)
+activate URand
+== Compute Bound ==
+URand -> URand: t = 2³¹ − (2³¹ mod m)
+
+== Rejection Sampling ==
+loop until r < t
+  URand -> PRNG: gb_next_rand()
+  PRNG --> URand: r
+end
+
+note right of URand
+  Expected iterations ≈ 1 + m/2³¹,
+  so rejection is rare for small m.
+end note
+
+URand --> Caller: r mod m
+deactivate URand
+@enduml

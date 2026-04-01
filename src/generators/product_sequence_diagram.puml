@@ -1,0 +1,82 @@
+@startuml
+title product(): Sequence for Cartesian / Direct / Strong Graph Product
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Builder
+  **Key message:** product() builds the output vertex set
+  as a Cartesian product of vertex arrays, then wires edges
+  according to the requested product type — cartesian
+  replicates within rows/cols, direct pairs simultaneous arcs.
+end note
+
+actor Caller
+participant "product" as Prod
+participant "Graph g" as G1
+participant "Graph gg" as G2
+participant "Graph API" as GraphAPI
+participant "Name Builder" as Namer
+participant "Edge Builder" as Builder
+
+Caller -> Prod: product(g, gg, type, directed)
+activate Prod
+== Validation ==
+Prod -> G1: validate g
+Prod -> G2: validate gg
+alt both present
+  Prod -> Prod: n = g.n × gg.n
+  alt size valid
+    Prod -> GraphAPI: gb_new_graph(n)
+    GraphAPI --> Prod: Graph* / NULL
+    alt graph created
+      == Vertex Naming ==
+      loop each product vertex (i, j)
+        Prod -> Namer: combine g[i].name + gg[j].name
+        Prod -> GraphAPI: gb_save_string(name)
+      end
+
+      note right of Builder
+        type=0: cartesian only
+        type=1: direct only
+        type=2: strong (both)
+      end note
+
+      == Edge Generation ==
+      alt cartesian component enabled
+        loop each gg arc
+          Prod -> Builder: replicate across g blocks
+        end
+        loop each g arc
+          Prod -> Builder: replicate across gg blocks
+        end
+      end
+      alt direct component enabled
+        loop each g arc × gg arc
+          Prod -> Builder: add direct product edge
+        end
+      end
+      Prod --> Caller: Graph* (product)
+    else allocation failure
+      Prod --> Caller: NULL
+    end
+  else size overflow
+    Prod --> Caller: NULL
+  end
+else missing operand
+  Prod --> Caller: NULL
+end
+deactivate Prod
+@enduml

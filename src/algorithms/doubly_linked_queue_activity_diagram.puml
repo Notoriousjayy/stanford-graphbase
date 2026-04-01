@@ -1,0 +1,64 @@
+@startuml
+title Doubly-Linked List Priority Queue: Sorted Insertion with O(n) Scan
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** The doubly-linked list queue
+  maintains sorted order on every insert by
+  walking backward from the tail, giving O(n)
+  enqueue but O(1) del_min.
+end note
+
+start
+
+partition "Initialization" {
+  :Create sentinel node;
+  :llink = rlink = sentinel;
+  :sentinel.dist = d − 1;
+}
+
+partition "Queue Operations" {
+  repeat
+    if (operation type?) then (enlist)
+      :Walk backward to find\ninsertion point by dist;
+      :Splice vertex after position;
+    elseif (operation type?) then (reenlist)
+      :Unlink vertex from current position;
+      :Walk backward for new position;
+      :Splice vertex at new position;
+    else (del_first)
+      if (list empty?) then (yes)
+        #DC2626:Return NULL;
+        detach
+      else (no)
+        :Detach first node after sentinel;
+        :Return vertex with minimum dist;
+      endif
+    endif
+  repeat while (more queue operations?) is (yes)
+}
+
+#16A34A:Queue drained;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

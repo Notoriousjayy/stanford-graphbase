@@ -1,0 +1,78 @@
+@startuml
+title complement(): Build the Graph Complement by Inverting Adjacency
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** complement() marks existing
+  neighbors, then adds edges to every non-neighbor,
+  producing the graph where edges exist exactly
+  where the original had none.
+end note
+
+start
+
+partition "Validation" {
+  if (input graph null?) then (yes)
+    #DC2626:Set panic(missing_operand);
+    stop
+  endif
+}
+
+partition "Graph Allocation" {
+  :gb_new_graph(g.n);
+  if (allocation failed?) then (yes)
+    #DC2626:Set panic(no_room);
+    stop
+  endif
+  :Copy vertex names from source;
+}
+
+partition "Complement Edge Generation" {
+  repeat
+    :Mark all existing neighbors\nof current vertex;
+    if (directed mode?) then (yes)
+      :Scan all vertices;
+      if (not marked as neighbor?) then (yes)
+        if (self-loops allowed or u ≠ v?) then (yes)
+          :gb_new_arc(u, v, 1);
+        endif
+      endif
+    else (undirected)
+      :Scan forward vertices only;
+      if (not marked as neighbor?) then (yes)
+        :gb_new_edge(u, v, 1);
+      endif
+    endif
+    :Clear neighbor marks;
+  repeat while (more source vertices?) is (yes)
+}
+
+if (allocation fault?) then (yes)
+  #DC2626:gb_recycle(graph)\nSet panic;
+  stop
+endif
+
+#16A34A:Return complemented Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

@@ -1,0 +1,68 @@
+@startuml
+title gb_linksort(): Sequence for Six-Pass Linked-List Radix Sort
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Out
+  **Key message:** gb_linksort alternates between two
+  256-bucket arrays (alt_sorted and sort_internal),
+  using two PRNG scatter passes for mixing followed by
+  four byte-level radix passes for the final sort.
+end note
+
+actor Caller
+participant "gb_linksort" as Sort
+participant "PRNG" as PRNG
+participant "alt_sorted\n[256]" as Alt
+participant "sort_internal\n[256]" as Main
+participant "gb_sorted\n[256]" as Out
+
+Caller -> Sort: gb_linksort(list)
+activate Sort
+
+== Random Scatter (passes 1–2) ==
+Sort -> Alt: clear buckets
+loop each node (pass 1)
+  Sort -> PRNG: gb_next_rand()
+  PRNG --> Sort: random key
+  Sort -> Alt: push by random bucket
+end
+Sort -> Main: clear buckets
+loop each node (pass 2)
+  Sort -> PRNG: gb_next_rand()
+  PRNG --> Sort: random key
+  Sort -> Main: push by random bucket
+end
+
+== Radix Sort (passes 3–6, LSB → MSB) ==
+loop pass 3: key & 0xFF
+  Sort -> Alt: distribute by low byte
+end
+loop pass 4: (key >> 8) & 0xFF
+  Sort -> Main: distribute by 2nd byte
+end
+loop pass 5: (key >> 16) & 0xFF
+  Sort -> Alt: distribute by 3rd byte
+end
+loop pass 6: (key >> 24) & 0xFF
+  Sort -> Main: distribute by high byte
+end
+
+== Publish ==
+Sort -> Out: copy 256 bucket heads
+Sort --> Caller: gb_sorted ready
+deactivate Sort
+@enduml

@@ -1,0 +1,47 @@
+@startuml
+title gb_unif_rand(): Unbiased Uniform Random Integer in [0, m)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** gb_unif_rand uses rejection
+  sampling — discarding values above a precomputed
+  bound — to eliminate modulo bias when the PRNG
+  range is not a multiple of m.
+end note
+
+start
+
+partition "Compute Rejection Bound" {
+  :t = two_to_the_31\n  − (two_to_the_31 mod m);
+}
+
+partition "Rejection Sampling Loop" {
+  repeat
+    :r = gb_next_rand();
+  repeat while (r ≥ t?) is (yes)
+}
+
+#16A34A:Return r mod m;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

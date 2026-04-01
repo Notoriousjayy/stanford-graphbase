@@ -1,0 +1,73 @@
+@startuml
+title Walker's Alias Method: Build O(1) Discrete Sampling Table
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** Walker's alias method partitions
+  weights into "heavy" and "light" lists, pairing them
+  into alias table entries so that each sample requires
+  only one random number and one comparison.
+end note
+
+start
+
+partition "Allocation" {
+  :Allocate nn temp rand_nodes;
+  :Allocate nn-entry alias table;
+  if (allocation failed?) then (yes)
+    #DC2626:Free temp area;
+    stop
+  endif
+}
+
+partition "Partition Weights" {
+  :Compute threshold t = total / nn;
+  :Seed zero-probability entries;
+  :Classify each weight as\nhi (≥ t) or lo (< t);
+}
+
+partition "Build Alias Pairs" {
+  while (hi list not empty?) is (yes)
+    :Pop one hi node and one lo node;
+    :Write alias entry\n(lo prob + hi alias);
+    :Reduce hi weight by surplus;
+    if (adjusted weight > t?) then (yes)
+      :Push back to hi;
+    else (no)
+      :Push to lo;
+    endif
+  endwhile (done)
+
+  while (lo list not empty?) is (yes)
+    :Write terminal entry\n(prob = 1.0, no alias);
+  endwhile (done)
+}
+
+partition "Cleanup" {
+  :Free temp area;
+}
+
+#16A34A:Return alias table;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

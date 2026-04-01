@@ -1,0 +1,76 @@
+@startuml
+title product(): Construct Cartesian, Direct, or Strong Graph Product
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** product() computes graph products
+  by combining vertex pairs from g and gg.
+  Cartesian replicates edges within rows/columns;
+  Direct pairs simultaneous moves; Strong = both.
+end note
+
+start
+
+partition "Validation" {
+  if (either graph null?) then (yes)
+    #DC2626:Set panic(missing_operand);
+    stop
+  endif
+  :Compute n = g.n × gg.n;
+  if (n overflows or too large?) then (yes)
+    #DC2626:Set panic(bad_specs);
+    stop
+  endif
+}
+
+partition "Graph Allocation" {
+  :gb_new_graph(n);
+  if (allocation failed?) then (yes)
+    #DC2626:Set panic(no_room);
+    stop
+  endif
+  :Name product vertices\n("g_name,gg_name");
+}
+
+partition "Cartesian Component" {
+  if (type includes cartesian?) then (yes)
+    :Replicate gg arcs\nacross each g-row;
+    :Replicate g arcs\nacross each gg-column;
+  endif
+}
+
+partition "Direct Component" {
+  if (type includes direct?) then (yes)
+    :For each g-arc × gg-arc pair,\nadd edge with min(len_g, len_gg);
+  endif
+}
+
+if (allocation fault?) then (yes)
+  #DC2626:gb_recycle(graph)\nSet panic;
+  stop
+endif
+
+#16A34A:Return product Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

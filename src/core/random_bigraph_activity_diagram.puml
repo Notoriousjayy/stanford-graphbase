@@ -1,0 +1,69 @@
+@startuml
+title random_bigraph(): Generate a Random Bipartite Graph
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** random_bigraph() synthesizes
+  separate distributions for left and right partitions,
+  then delegates to random_graph() with self-loops
+  disabled, and marks the bipartite split afterward.
+end note
+
+start
+
+partition "Validation" {
+  if (n1 = 0 or n2 = 0?) then (yes)
+    #DC2626:Set panic(bad_specs);
+    stop
+  endif
+  if (length bounds invalid?) then (yes)
+    #DC2626:Set panic(bad_specs);
+    stop
+  endif
+}
+
+partition "Distribution Setup" {
+  :Allocate combined dist arrays;
+  if (allocation failed?) then (yes)
+    #DC2626:Free temp area\nSet panic;
+    stop
+  endif
+  :Copy or synthesize left partition dist;
+  :Copy or synthesize right partition dist;
+}
+
+partition "Graph Generation" {
+  :random_graph(n1 + n2, m,\nmulti, self=0, ...);
+  if (graph created?) then (yes)
+    :Mark bipartite split at n1;
+  endif
+}
+
+partition "Cleanup" {
+  :Free temp distribution area;
+}
+
+#16A34A:Return bipartite Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

@@ -1,0 +1,77 @@
+@startuml
+title Walker's Alias Method: Object Interaction Sequence
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Lo
+  **Key message:** walker() allocates temporary nodes,
+  partitions them by weight into hi/lo lists, then pairs
+  entries to build an O(1) alias sampling table. All
+  temp storage is freed before returning.
+end note
+
+actor Caller
+participant "walker" as Walker
+participant "Temp Nodes" as Temp
+participant "Alias Table" as Table
+participant "Hi List" as Hi
+participant "Lo List" as Lo
+
+Caller -> Walker: walker(n, nn, dist, g)
+activate Walker
+
+== Allocation ==
+Walker -> Temp: allocate nn rand_nodes
+Walker -> Table: allocate nn magic_entries
+alt allocation failure
+  Walker -> Temp: free area
+  Walker --> Caller: NULL
+end
+
+== Weight Partitioning ==
+Walker -> Walker: compute threshold t
+Walker -> Lo: seed zero-probability slots
+Walker -> Hi: push weights ≥ t
+Walker -> Lo: push weights < t
+
+== Alias Pairing ==
+loop while Hi not empty
+  Walker -> Hi: pop p
+  Walker -> Lo: pop q
+  Walker -> Table: write (q.prob, p.alias)
+  Walker -> Walker: p.weight −= surplus
+  alt p.weight > t
+    Walker -> Hi: push p
+  else p.weight ≤ t
+    Walker -> Lo: push p
+  end
+end
+
+loop remaining Lo nodes
+  Walker -> Table: write terminal entry
+end
+
+note right of Table
+  Each table entry holds a probability
+  threshold and an alias index, enabling
+  O(1) sampling with one random draw.
+end note
+
+== Cleanup ==
+Walker -> Temp: free area
+Walker --> Caller: alias table
+deactivate Walker
+@enduml

@@ -1,0 +1,97 @@
+@startuml
+title restore_graph(): Reconstruct a Graph from Checksummed Text File
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** restore_graph reads the serialized
+  file in four phases — header, graph record, vertex
+  section, arc section — validating the checksum at
+  the end to ensure data integrity.
+end note
+
+start
+
+partition "Open File" {
+  :gb_raw_open(file);
+  if (open failed?) then (yes)
+    #DC2626:Set panic;
+    stop
+  endif
+}
+
+partition "Parse Header" {
+  :Scan until "* GraphBase graph" line;
+  if (header malformed?) then (yes)
+    #DC2626:Close file, fail;
+    stop
+  endif
+  :Extract util_types, n, m;
+}
+
+partition "Allocate Structures" {
+  :gb_new_graph(0);
+  :Allocate n vertices, m arcs;
+  if (allocation failed?) then (yes)
+    #DC2626:Close file, fail;
+    stop
+  endif
+}
+
+partition "Read Graph Record" {
+  :Parse id, n, m, utility fields;
+  if (record invalid?) then (yes)
+    #DC2626:Close file, recycle, fail;
+    stop
+  endif
+}
+
+partition "Read Vertex Section" {
+  :Parse "* Vertices" marker;
+  :Read n vertex records\n(name, arcs, u..z);
+  if (syntax error?) then (yes)
+    #DC2626:Close file, recycle, fail;
+    stop
+  endif
+}
+
+partition "Read Arc Section" {
+  :Parse "* Arcs" marker;
+  :Read arc records\n(tip, next, len, a, b);
+  if (syntax error?) then (yes)
+    #DC2626:Close file, recycle, fail;
+    stop
+  endif
+}
+
+partition "Verify Checksum" {
+  :Read "* Checksum" line;
+  if (checksum mismatch?) then (yes)
+    #DC2626:Close file, recycle, fail;
+    stop
+  endif
+}
+
+#16A34A:Return restored Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

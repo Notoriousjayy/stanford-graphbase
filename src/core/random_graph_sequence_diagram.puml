@@ -1,0 +1,75 @@
+@startuml
+title random_graph(): Sequence for Random Edge Sampling and Graph Assembly
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Builder
+  **Key message:** random_graph() combines PRNG-based edge
+  sampling with optional Walker alias tables for non-uniform
+  vertex distributions, using adjacency scanning for
+  duplicate detection when multi-edges are disallowed.
+end note
+
+actor Caller
+participant "random_graph" as RGraph
+participant "PRNG" as PRNG
+participant "Walker\nAlias Builder" as Walker
+participant "Graph API" as GraphAPI
+participant "Adjacency\nScanner" as Scan
+participant "Edge Builder" as Builder
+
+Caller -> RGraph: random_graph(n, m, ...)
+activate RGraph
+
+== Validation & Setup ==
+RGraph -> RGraph: validate specs and dists
+RGraph -> PRNG: gb_init_rand(seed)
+RGraph -> GraphAPI: gb_new_graph(n)
+GraphAPI --> RGraph: Graph* / NULL
+alt graph created
+  RGraph -> GraphAPI: name vertices "0".."n−1"
+  alt dist_from present
+    RGraph -> Walker: walker(...dist_from...)
+    Walker --> RGraph: from_table
+  end
+  alt dist_to present
+    RGraph -> Walker: walker(...dist_to...)
+    Walker --> RGraph: to_table
+  end
+
+  == Edge Sampling ==
+  loop m edges
+    RGraph -> PRNG: sample u and v
+    alt self-loop rejected
+      RGraph -> RGraph: retry
+    else candidate edge
+      alt multi ≤ 0 (no parallels)
+        RGraph -> Scan: check adjacency for dup
+        Scan --> RGraph: found / not found
+      end
+      alt duplicate found (merge)
+        RGraph -> RGraph: keep min length or retry
+      else insert
+        RGraph -> Builder: gb_new_arc / gb_new_edge
+      end
+    end
+  end
+  RGraph --> Caller: Graph*
+else allocation failure
+  RGraph --> Caller: NULL
+end
+deactivate RGraph
+@enduml

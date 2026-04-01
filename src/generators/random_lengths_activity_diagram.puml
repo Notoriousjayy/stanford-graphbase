@@ -1,0 +1,75 @@
+@startuml
+title random_lengths(): Assign Random Edge Weights to an Existing Graph
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** random_lengths() overwrites arc
+  lengths with uniform or distribution-based random
+  values, correctly handling undirected back-edges
+  and self-loop twins to preserve graph symmetry.
+end note
+
+start
+
+partition "Validation" {
+  if (graph null?) then (yes)
+    #DC2626:Return missing_operand;
+    stop
+  endif
+  :gb_init_rand(seed);
+  if (min > max?) then (yes)
+    #DC2626:Return bad_specs;
+    stop
+  endif
+}
+
+partition "Distribution Setup" {
+  if (distribution provided?) then (yes)
+    :Validate distribution weights;
+    :Build alias table via walker();
+  endif
+  :Update graph compound id;
+}
+
+partition "Length Assignment Loop" {
+  repeat
+    if (undirected back-edge?) then (yes)
+      :Copy length from paired arc;
+    else (no)
+      if (distribution table present?) then (yes)
+        :Sample from alias table;
+      else (no)
+        :gb_unif_rand(max − min + 1) + min;
+      endif
+      :Write arc.len;
+      if (self-loop with twin arc?) then (yes)
+        :Copy length to twin;
+      endif
+    endif
+  repeat while (more arcs?) is (yes)
+}
+
+#16A34A:Return 0 (success);
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

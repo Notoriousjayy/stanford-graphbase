@@ -1,0 +1,64 @@
+@startuml
+title gb_init_rand(): Sequence for PRNG Seeding
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Cycle
+  **Key message:** gb_init_rand fills the 55-element
+  state array in scrambled order using seed mixing,
+  then calls gb_flip_cycle five times to flush
+  correlations before the generator is used.
+end note
+
+actor Caller
+participant "gb_init_rand" as Init
+participant "State A[56]" as State
+participant "gb_flip_cycle" as Cycle
+
+Caller -> Init: gb_init_rand(seed)
+activate Init
+
+== Seed Normalization ==
+Init -> Init: normalize seed
+Init -> State: A[55] = seed
+
+== Fill State Array ==
+loop i = (i + 21) mod 55, 55 iterations
+  Init -> State: A[i] = next
+  Init -> Init: next = mod_diff(prev, next)
+  alt seed odd
+    Init -> Init: rotate seed
+  else seed even
+    Init -> Init: shift seed
+  end
+  Init -> Init: next = mod_diff(next, seed)
+end
+
+note right of State
+  Stride-21 visitation ensures all
+  55 slots are filled before any
+  index repeats.
+end note
+
+== Warmup Cycles ==
+loop 5 times
+  Init -> Cycle: gb_flip_cycle()
+  Cycle --> Init: refreshed state
+end
+
+Init --> Caller: ready
+deactivate Init
+@enduml

@@ -1,0 +1,358 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  urlcolor=blue!50!black,
+  pdftitle={Graph Theory Study Sequence for the Stanford GraphBase Repository},
+  pdfauthor={OpenAI}
+}
+
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{lightgray}{HTML}{F5F7FA}
+\definecolor{codebg}{HTML}{F8FAFC}
+
+\titleformat{\section}{\large\bfseries\color{accent}}{\thesection}{0.75em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{accent}}{\thesubsection}{0.75em}{}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  framerule=0pt,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Graph Theory Study Sequence}
+\rhead{Stanford GraphBase Repository}
+\cfoot{\thepage}
+
+\setlist[itemize]{topsep=4pt,itemsep=3pt}
+\setlist[enumerate]{topsep=4pt,itemsep=3pt}
+
+\title{\textbf{Graph Theory Study Sequence for the Stanford GraphBase Repository}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{center}
+\begin{minipage}{0.94\textwidth}
+\small
+This document turns the repository into a structured graph theory learning path. The order is designed to help you learn the \emph{mathematics first}, then the \emph{algorithms}, and finally the \emph{supporting library internals}. It assumes you want to understand both graph theory concepts and how those concepts are implemented in C.
+\end{minipage}
+\end{center}
+
+\section{Why this sequence works}
+The repository is organized into eight core modules, an example program, a Makefile, a 49-test verification suite, and a large set of PlantUML diagrams. The most important dependency is that several higher-level modules build directly on \texttt{gb\_graph.h}, which defines the core graph data model. That makes the most effective learning order:
+
+\begin{enumerate}
+  \item understand the graph representation,
+  \item study the classical graph constructors and transformations,
+  \item learn a fundamental graph algorithm,
+  \item explore random graph generation,
+  \item then return to infrastructure modules such as sorting, I/O, serialization, and the pseudo-random number generator.
+\end{enumerate}
+
+\section{Recommended learning order}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.07\textwidth} >{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}p{0.38\textwidth}}
+\toprule
+\textbf{Step} & \textbf{Files} & \textbf{Primary focus} & \textbf{Why it belongs here} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Step} & \textbf{Files} & \textbf{Primary focus} & \textbf{Why it belongs here} \\
+\midrule
+\endhead
+1 & \texttt{README.md}, \texttt{Makefile}, \texttt{example.c}, \texttt{test\_graphbase.c} & Repository orientation, build commands, feature inventory & These files tell you what exists, how the library is built, and what behaviors are verified. \\
+2 & \texttt{gb\_graph.h}, \texttt{gb\_graph.c} & Graph representation, vertices, arcs, memory, hash table & This is the foundation of the entire codebase. Everything else is easier after you understand the data model. \\
+3 & \texttt{gb\_basic.h}, \texttt{gb\_basic.c} & Classical graph families and graph operations & This is the best entry point into graph theory concepts because it exposes complete graphs, cycles, complements, unions, and products. \\
+4 & \texttt{gb\_dijk.h}, \texttt{gb\_dijk.c} & Shortest paths, queue strategies, algorithm engineering & After graph construction, the natural next step is a core graph algorithm. \\
+5 & \texttt{gb\_sort.h}, \texttt{gb\_sort.c} & Support algorithms and utility internals & Helpful for understanding library internals, but not necessary before the main graph concepts. \\
+6 & \texttt{gb\_flip.h}, \texttt{gb\_flip.c} & Pseudo-random number generation & Best learned before random graph generation, because random generators depend on it. \\
+7 & \texttt{gb\_rand.h}, \texttt{gb\_rand.c} & Random graphs, bipartite graphs, random edge lengths, distributions & This is where graph theory expands into probabilistic graph models. \\
+8 & \texttt{gb\_io.h}, \texttt{gb\_io.c} & Checksummed input parsing & Important for understanding the full library, but not essential for early graph theory study. \\
+9 & \texttt{gb\_save.h}, \texttt{gb\_save.c} & Serialization and restoration of graphs & Best left until you already understand the graph structure being serialized. \\
+\bottomrule
+\end{longtable}
+
+\section{Detailed study path}
+
+\subsection{Stage 1: orient yourself in the repository}
+Start with the repository-level files:
+\begin{itemize}
+  \item \texttt{README.md}
+  \item \texttt{Makefile}
+  \item \texttt{example.c}
+  \item \texttt{test\_graphbase.c}
+\end{itemize}
+
+\noindent Build and run the project first:
+\begin{lstlisting}[language=bash]
+make
+make test
+make run-example
+\end{lstlisting}
+
+\noindent At this stage, your goals are:
+\begin{itemize}
+  \item understand the repository layout,
+  \item confirm the project builds cleanly,
+  \item see the example program in action,
+  \item treat the test suite as a checklist of features you will study later.
+\end{itemize}
+
+\subsection{Stage 2: learn the core graph representation}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_graph.h}
+  \item \texttt{gb\_graph.c}
+  \item \texttt{gb\_graph\_class\_diagram.puml}
+\end{itemize}
+
+\noindent Key ideas to learn here:
+\begin{itemize}
+  \item adjacency-list representation,
+  \item how \texttt{Vertex}, \texttt{Arc}, and \texttt{Graph} are modeled,
+  \item how undirected edges are represented as paired arcs,
+  \item how memory allocation is handled,
+  \item how the vertex hash table supports name-based lookup.
+\end{itemize}
+
+\noindent This stage matters because graph theory becomes much easier once you can mentally map an abstract graph to a concrete in-memory representation.
+
+\subsection{Stage 3: move into graph theory proper with classical graph families}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_basic.h}
+  \item \texttt{gb\_basic.c}
+  \item the activity and sequence diagrams for \texttt{board}, \texttt{complement}, \texttt{gunion}, and \texttt{product}
+\end{itemize}
+
+\noindent This is the most important early module for learning graph theory. It gives you direct access to classical graph families and transformations.
+
+\paragraph{Functions and concepts to focus on}
+\begin{itemize}
+  \item \texttt{complete(n)}: complete graphs \(K_n\)
+  \item \texttt{circuit(n)}: undirected cycles \(C_n\)
+  \item \texttt{cycle(n)}: directed cycles
+  \item \texttt{empty(n)}: isolated vertices
+  \item \texttt{petersen()}: the Petersen graph
+  \item \texttt{complement(g, ...)}: graph complement
+  \item \texttt{gunion(g, gg, ...)}: graph union
+  \item \texttt{product(g, gg, ...)}: Cartesian, direct, and strong products
+\end{itemize}
+
+\paragraph{What to do while reading}
+\begin{itemize}
+  \item Draw small instances by hand, such as \(K_4\), \(C_5\), and the Petersen graph.
+  \item Run the constructors and inspect the adjacency lists.
+  \item Compare the code with the corresponding PlantUML diagrams.
+  \item Use the related tests in \texttt{test\_graphbase.c} to validate your mental model.
+\end{itemize}
+
+\subsection{Stage 4: learn a fundamental graph algorithm}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_dijk.h}
+  \item \texttt{gb\_dijk.c}
+  \item \texttt{dijkstra\_activity\_diagram.puml}
+  \item \texttt{dijkstra\_sequence\_diagram.puml}
+  \item the queue diagrams for the doubly linked queue and 128-bucket queue
+\end{itemize}
+
+\noindent Core concepts:
+\begin{itemize}
+  \item shortest paths,
+  \item weighted graphs,
+  \item priority queues,
+  \item algorithmic tradeoffs between different queue implementations,
+  \item how a graph algorithm reuses storage fields inside the vertex structure.
+\end{itemize}
+
+\noindent This stage is where the repository transitions from graph construction to algorithmic graph theory.
+
+\subsection{Stage 5: understand the utility sort module}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_sort.h}
+  \item \texttt{gb\_sort.c}
+  \item \texttt{gb\_linksort\_activity\_diagram.puml}
+  \item \texttt{gb\_linksort\_sequence\_diagram.puml}
+\end{itemize}
+
+\noindent The sort module is not the best place to learn graph theory itself, but it helps you understand the engineering style of the library. Read it after Dijkstra, not before.
+
+\subsection{Stage 6: study the random number generator}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_flip.h}
+  \item \texttt{gb\_flip.c}
+  \item \texttt{gb\_init\_rand\_activity\_diagram.puml}
+  \item \texttt{gb\_flip\_cycle\_activity\_diagram.puml}
+  \item \texttt{gb\_unif\_rand\_activity\_diagram.puml}
+\end{itemize}
+
+\noindent Learn:
+\begin{itemize}
+  \item what the PRNG is doing,
+  \item why deterministic pseudo-randomness matters for reproducible graph experiments,
+  \item how \texttt{gb\_unif\_rand} avoids bias.
+\end{itemize}
+
+\subsection{Stage 7: learn random graph generation}
+Study:
+\begin{itemize}
+  \item \texttt{gb\_rand.h}
+  \item \texttt{gb\_rand.c}
+  \item \texttt{random\_graph\_*.puml}
+  \item \texttt{random\_bigraph\_*.puml}
+  \item \texttt{random\_lengths\_*.puml}
+  \item \texttt{walker\_*.puml}
+\end{itemize}
+
+\noindent This stage introduces probabilistic graph theory and random graph models. Focus on:
+\begin{itemize}
+  \item random graphs,
+  \item random bipartite graphs,
+  \item random edge weights,
+  \item vertex-selection distributions,
+  \item Walker's alias method as an efficient sampling technique.
+\end{itemize}
+
+\noindent By this point, you should be able to connect graph families, algorithms, and random models.
+
+\subsection{Stage 8: learn infrastructure modules later}
+Study later:
+\begin{itemize}
+  \item \texttt{gb\_io.h} / \texttt{gb\_io.c}
+  \item \texttt{gb\_save.h} / \texttt{gb\_save.c}
+  \item \texttt{gb\_io\_state\_machine\_diagram.puml}
+  \item \texttt{save\_graph\_*.puml}
+  \item \texttt{restore\_graph\_*.puml}
+\end{itemize}
+
+\noindent These files matter once you want to understand the repository as a reusable systems library, not just as a graph theory learning environment.
+
+\section{Fast-track path if your goal is graph theory first}
+If your main goal is graph theory rather than full library internals, use this shorter path:
+
+\begin{center}
+\fbox{\parbox{0.88\textwidth}{
+\texttt{README.md} $\rightarrow$ \texttt{gb\_graph.*} $\rightarrow$ \texttt{gb\_basic.*} $\rightarrow$ \texttt{gb\_dijk.*} $\rightarrow$ \texttt{gb\_rand.*} $\rightarrow$ \texttt{test\_graphbase.c} $\rightarrow$ matching PlantUML diagrams
+}}
+\end{center}
+
+\noindent Return later for:
+\begin{center}
+\fbox{\parbox{0.72\textwidth}{
+\texttt{gb\_sort.*} $\rightarrow$ \texttt{gb\_flip.*} $\rightarrow$ \texttt{gb\_io.*} $\rightarrow$ \texttt{gb\_save.*}
+}}
+\end{center}
+
+\section{A practical workflow for every module}
+For each module, use the same loop:
+\begin{enumerate}
+  \item Read the header file first.
+  \item Read the implementation file second.
+  \item Open the corresponding PlantUML diagram(s).
+  \item Find the matching tests in \texttt{test\_graphbase.c}.
+  \item Run a small example or modify \texttt{example.c} to exercise the behavior yourself.
+\end{enumerate}
+
+\noindent This workflow is effective because the repository already gives you three complementary views of the same concept:
+\begin{itemize}
+  \item the \textbf{interface} in the header,
+  \item the \textbf{implementation} in the source file,
+  \item the \textbf{expected behavior} in the tests and diagrams.
+\end{itemize}
+
+\section{Suggested first-week plan}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.12\textwidth} >{\raggedright\arraybackslash}p{0.82\textwidth}}
+\toprule
+\textbf{Day} & \textbf{Work} \\
+\midrule
+Day 1 & Read \texttt{README.md}, inspect the file layout, run \texttt{make}, \texttt{make test}, and \texttt{make run-example}. Skim \texttt{test\_graphbase.c} to see the full feature set. \\
+Day 2 & Study \texttt{gb\_graph.h} and \texttt{gb\_graph.c}. Read the class diagram and trace how vertices, arcs, and graphs relate to each other. \\
+Day 3 & Start \texttt{gb\_basic.h} and \texttt{gb\_basic.c}. Focus on \texttt{complete}, \texttt{empty}, \texttt{circuit}, and \texttt{cycle}. Draw small examples. \\
+Day 4 & Continue \texttt{gb\_basic}. Focus on \texttt{complement}, \texttt{gunion}, and \texttt{product}. Compare with the activity and sequence diagrams. \\
+Day 5 & Study \texttt{gb\_dijk.h} and \texttt{gb\_dijk.c}. Trace Dijkstra's algorithm and compare the two queue strategies. \\
+Day 6 & Study \texttt{gb\_rand.h} and \texttt{gb\_rand.c}. Focus on random graphs, bipartite graphs, and random lengths. \\
+Day 7 & Revisit \texttt{test\_graphbase.c}. Add or modify a small example of your own using one constructor, one transformation, and one shortest-path query. \\
+\bottomrule
+\end{longtable}
+
+\section{Module-to-diagram map}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.24\textwidth} >{\raggedright\arraybackslash}p{0.68\textwidth}}
+\toprule
+\textbf{Module or topic} & \textbf{Most relevant diagrams} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Module or topic} & \textbf{Most relevant diagrams} \\
+\midrule
+\endhead
+\texttt{gb\_graph} & \texttt{gb\_graph\_class\_diagram.puml} \\
+\texttt{board} and graph constructors & \texttt{board\_activity\_diagram.puml}, \texttt{board\_sequence\_diagram.puml} \\
+\texttt{complement} & \texttt{complement\_activity\_diagram.puml}, \texttt{complement\_sequence\_diagram.puml} \\
+\texttt{gunion} & \texttt{gunion\_activity\_diagram.puml}, \texttt{gunion\_sequence\_diagram.puml} \\
+\texttt{product} & \texttt{product\_activity\_diagram.puml}, \texttt{product\_sequence\_diagram.puml} \\
+\texttt{dijkstra} & \texttt{dijkstra\_activity\_diagram.puml}, \texttt{dijkstra\_sequence\_diagram.puml} \\
+Queue strategies & \texttt{doubly\_linked\_queue\_*.puml}, \texttt{128\_bucket\_queue\_*.puml} \\
+\texttt{gb\_flip} & \texttt{gb\_init\_rand\_*.puml}, \texttt{gb\_flip\_cycle\_*.puml}, \texttt{gb\_unif\_rand\_*.puml} \\
+\texttt{gb\_rand} & \texttt{random\_graph\_*.puml}, \texttt{random\_bigraph\_*.puml}, \texttt{random\_lengths\_*.puml}, \texttt{walker\_*.puml} \\
+\texttt{gb\_sort} & \texttt{gb\_linksort\_activity\_diagram.puml}, \texttt{gb\_linksort\_sequence\_diagram.puml} \\
+\texttt{gb\_io} & \texttt{gb\_io\_state\_machine\_diagram.puml} \\
+\texttt{gb\_save} & \texttt{save\_graph\_*.puml}, \texttt{restore\_graph\_*.puml} \\
+\bottomrule
+\end{longtable}
+
+\section{What you should be able to do after this sequence}
+By the end of this study path, you should be able to:
+\begin{itemize}
+  \item explain how a graph is represented in memory using vertices and adjacency lists,
+  \item create and reason about complete graphs, cycles, complements, unions, and products,
+  \item read and trace a shortest-path implementation,
+  \item generate random graphs and understand the distribution logic behind them,
+  \item use tests and diagrams as learning tools rather than treating the code as opaque.
+\end{itemize}
+
+\section{Final recommendation}
+If you remember only one rule, use this one:
+
+\begin{center}
+\fbox{\parbox{0.88\textwidth}{
+\textbf{Learn the repository in this order:} orient yourself, understand the data model, learn the classical graph families, learn shortest paths, then study random graphs, and only afterward dive into support modules like sorting, I/O, and serialization.
+}}
+\end{center}
+
+\vspace{1em}
+\noindent That order keeps the mathematics and the code aligned, which is the fastest way to make the repository useful for graph theory study.
+
+\end{document}

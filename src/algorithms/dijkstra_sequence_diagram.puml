@@ -1,0 +1,76 @@
+@startuml
+title Dijkstra's Shortest-Path Algorithm: Object Interaction Sequence
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, V
+  **Key message:** dijkstra() delegates queue management to
+  pluggable function pointers (init_queue, enqueue, requeue,
+  del_min), enabling different priority-queue strategies
+  without modifying the core algorithm.
+end note
+
+actor Caller
+participant "dijkstra" as Dijkstra
+participant "Graph" as Graph
+participant "Heuristic\nFunction" as H
+participant "Priority Queue\n(pluggable)" as Q
+participant "Vertex" as V
+
+== Setup ==
+Caller -> Dijkstra: dijkstra(source, target, graph, hh)
+activate Dijkstra
+alt hh is NULL
+  Dijkstra -> Dijkstra: use zero heuristic
+end
+Dijkstra -> Graph: clear all backlinks
+Dijkstra -> H: hh(source)
+H --> Dijkstra: h0
+Dijkstra -> Q: init_queue(0)
+
+== Relaxation Loop ==
+loop until target settled
+  Dijkstra -> Graph: iterate current.arcs
+  loop each outgoing arc
+    alt neighbor already visited
+      alt shorter path found
+        Dijkstra -> V: update backlink
+        Dijkstra -> Q: requeue(v, newDist)
+      end
+    else first visit
+      Dijkstra -> H: hh(v)
+      H --> Dijkstra: hv
+      Dijkstra -> V: set backlink
+      Dijkstra -> Q: enqueue(v, dist + h)
+    end
+  end
+  Dijkstra -> Q: del_min()
+  Q --> Dijkstra: next vertex / NULL
+  alt queue returned NULL
+    Dijkstra --> Caller: −1 (unreachable)
+  end
+end
+
+note right of Q
+  init_queue, enqueue, requeue,
+  del_min are all function pointers.
+  Caller can swap in dlist or
+  128-bucket implementations.
+end note
+
+Dijkstra --> Caller: shortest distance
+deactivate Dijkstra
+@enduml

@@ -1,0 +1,73 @@
+@startuml
+title restore_graph(): Sequence for Graph Deserialization
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Checksum
+  **Key message:** restore_graph reads the file
+  in strict section order — header → graph record →
+  vertices → arcs → checksum — aborting immediately
+  on any parse or validation failure.
+end note
+
+actor Caller
+participant "restore_graph" as Restore
+participant "Raw IO" as IO
+participant "Graph API" as GraphAPI
+participant "Field Parser" as Parser
+participant "Checksum\nValidator" as Checksum
+
+Caller -> Restore: restore_graph(filename)
+activate Restore
+
+== Open & Header ==
+Restore -> IO: gb_raw_open(filename)
+IO --> Restore: status
+alt open failure
+  Restore --> Caller: NULL
+end
+Restore -> IO: scan to "* GraphBase graph"
+alt header valid
+  Restore -> Restore: extract util_types, n, m
+else bad header
+  Restore -> IO: gb_raw_close()
+  Restore --> Caller: NULL
+end
+
+== Allocate ==
+Restore -> GraphAPI: gb_new_graph(0)
+Restore -> GraphAPI: allocate n vertices + m arcs
+alt allocation failure
+  Restore -> IO: gb_raw_close()
+  Restore --> Caller: NULL
+end
+
+== Parse Records ==
+Restore -> Parser: read graph record
+Restore -> Parser: read n vertex records
+Restore -> Parser: read arc records
+
+== Verify ==
+Restore -> Checksum: read and verify checksum
+alt checksum valid
+  Restore --> Caller: Graph*
+else checksum mismatch
+  Restore -> IO: gb_raw_close()
+  Restore -> GraphAPI: gb_recycle(graph)
+  Restore --> Caller: NULL
+end
+deactivate Restore
+@enduml

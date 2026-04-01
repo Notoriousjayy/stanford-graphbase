@@ -1,0 +1,68 @@
+@startuml
+title board(): Sequence of Graph Construction for Multidimensional Board
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Builder
+  **Key message:** board() normalizes inputs, allocates a
+  graph, names vertices by coordinate, and generates edges
+  from piece-move delta vectors — delegating memory and
+  edge operations to the Graph API.
+end note
+
+actor Caller
+participant "board" as Board
+participant "Graph API" as GraphAPI
+participant "Vertex Namer" as Namer
+participant "Edge Builder" as Builder
+
+Caller -> Board: board(n1, n2, n3, n4,\npiece, wrap, directed)
+activate Board
+
+== Input Normalization ==
+Board -> Board: normalize dims,\ndefault piece/board
+
+== Graph Allocation ==
+Board -> GraphAPI: gb_new_graph(vertexCount)
+GraphAPI --> Board: Graph* / NULL
+alt allocation failure
+  Board --> Caller: NULL
+end
+
+== Vertex Naming ==
+loop each vertex
+  Board -> Namer: format coordinate name
+  Namer --> Board: name string
+  Board -> GraphAPI: gb_save_string(name)
+end
+
+== Edge Generation ==
+loop each delta vector for piece
+  loop each source vertex
+    Board -> Board: map target = source + delta
+    alt target valid (on board or wraps)
+      alt directed
+        Board -> Builder: gb_new_arc(u, v, len)
+      else undirected
+        Board -> Builder: gb_new_edge(u, v, len)
+      end
+    end
+  end
+end
+
+Board --> Caller: Graph*
+deactivate Board
+@enduml

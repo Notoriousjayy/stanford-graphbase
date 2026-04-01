@@ -1,0 +1,62 @@
+@startuml
+title gb_init_rand(): Seed the Subtractive PRNG State Array
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** gb_init_rand fills A[1..55]
+  using a seed-mixing recurrence that visits
+  indices in a scrambled order (stride 21 mod 55),
+  then runs five warmup cycles to eliminate
+  seed-dependent correlation.
+end note
+
+start
+
+partition "Seed Normalization" {
+  :Normalize seed to [0, 2³¹);
+  :A[55] = seed;
+}
+
+partition "State Initialization" {
+  :Set next = 1;
+  repeat
+    :Advance i by stride 21 mod 55;
+    :A[i] = next;
+    :next = mod_diff(prev, next);
+    if (seed is odd?) then (yes)
+      :Rotate seed high bit;
+    else (no)
+      :Shift seed right;
+    endif
+    :next = mod_diff(next, seed);
+  repeat while (i ≠ 0?) is (yes)
+}
+
+partition "Warmup" {
+  :Run gb_flip_cycle() × 5;
+}
+
+#16A34A:PRNG seeded and ready;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

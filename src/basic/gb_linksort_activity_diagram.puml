@@ -1,0 +1,59 @@
+@startuml
+title gb_linksort(): Six-Pass Radix Sort on Linked-List Nodes
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** gb_linksort uses six passes of
+  256-bucket distribution: two random-scatter passes
+  for mixing, then four byte-level radix passes
+  (LSB to MSB) to achieve a stable sort.
+end note
+
+start
+
+partition "Random Scatter (mixing)" {
+  :Clear alt_sorted[256];
+  :Pass 1: scatter nodes by\nrandom low byte into alt_sorted;
+  :Clear sort_internal[256];
+  :Pass 2: scatter nodes by\nrandom high byte into sort_internal;
+}
+
+partition "Radix Sort (4 byte passes, LSB → MSB)" {
+  :Clear alt_sorted[256];
+  :Pass 3: bucket by key & 0xFF\ninto alt_sorted;
+  :Clear sort_internal[256];
+  :Pass 4: bucket by (key >> 8) & 0xFF\ninto sort_internal;
+  :Clear alt_sorted[256];
+  :Pass 5: bucket by (key >> 16) & 0xFF\ninto alt_sorted;
+  :Clear sort_internal[256];
+  :Pass 6: bucket by (key >> 24) & 0xFF\ninto sort_internal;
+}
+
+partition "Publish Result" {
+  :Copy 256 bucket heads\nto gb_sorted[256];
+}
+
+#16A34A:gb_sorted ready;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

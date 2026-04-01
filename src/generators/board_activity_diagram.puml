@@ -1,0 +1,94 @@
+@startuml
+title board(): Construct a Multidimensional Board Graph with Piece-Move Adjacency
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** board() creates a graph whose
+  vertices are coordinates on an n-dimensional grid
+  and whose edges reflect legal piece movements,
+  with optional wraparound and directionality.
+end note
+
+start
+
+partition "Input Normalization" {
+  :Normalize piece and dimension params;
+  if (piece = 0?) then (yes)
+    :Default piece = 1 (king moves);
+  endif
+  if (n1 ≤ 0?) then (yes)
+    :Use 8×8 default;
+  endif
+  :Expand dimension list;
+  if (dimensions > MAX_D?) then (yes)
+    #DC2626:Set panic(bad_specs);
+    stop
+  endif
+}
+
+partition "Graph Allocation" {
+  :Compute vertex count from dims;
+  if (count too large?) then (yes)
+    #DC2626:Set panic(bad_specs);
+    stop
+  endif
+  :gb_new_graph(vertexCount);
+  if (allocation failed?) then (yes)
+    #DC2626:Set panic(no_room);
+    stop
+  endif
+}
+
+partition "Name Vertices" {
+  :Assign coordinate-string name\nto each vertex;
+}
+
+partition "Edge Generation" {
+  :Compute delta vectors from piece;
+  repeat
+    :Select next delta vector;
+    if (delta valid for piece type?) then (yes)
+      repeat
+        :Map source + delta → target coords;
+        if (target on board or wraps?) then (yes)
+          if (directed?) then (yes)
+            :gb_new_arc(u, v, len);
+          else (no)
+            :gb_new_edge(u, v, len);
+          endif
+        endif
+      repeat while (more source vertices?) is (yes)
+      :Flip delta signs for reverse moves;
+    endif
+  repeat while (more delta vectors?) is (yes)
+}
+
+if (allocation fault during edges?) then (yes)
+  #DC2626:gb_recycle(graph)\nSet panic;
+  stop
+endif
+
+#16A34A:Return Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

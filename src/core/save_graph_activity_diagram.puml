@@ -1,0 +1,81 @@
+@startuml
+title save_graph(): Serialize a Graph to Checksummed Text Format
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** save_graph serializes every vertex
+  and arc record into a line-oriented text format with
+  a running checksum, so the file can be validated
+  on restore.
+end note
+
+start
+
+partition "Validation" {
+  if (graph null or no vertices?) then (yes)
+    #DC2626:Return −1;
+    stop
+  endif
+}
+
+partition "File Setup" {
+  :Locate arc span (lo..hi);
+  :fopen(file, "wb");
+  if (open failed?) then (yes)
+    #DC2626:Return −2;
+    stop
+  endif
+  :Write header line with\nutil_types, V count, A count;
+  :Init buffer and checksum;
+}
+
+partition "Serialize Graph Record" {
+  :Format id, n, m, and\ngraph-level utility fields;
+  :Flush line + update checksum;
+}
+
+partition "Serialize Vertices" {
+  :Write "* Vertices" section header;
+  repeat
+    :Translate vertex fields\n(name, arcs, u..z);
+    :Flush line + update checksum;
+  repeat while (more vertices?) is (yes)
+}
+
+partition "Serialize Arcs" {
+  :Write "* Arcs" section header;
+  repeat
+    :Translate arc fields\n(tip, next, len, a, b);
+    :Flush line + update checksum;
+  repeat while (more arcs?) is (yes)
+}
+
+partition "Finalize" {
+  :Write "* Checksum <magic>" line;
+  :fclose(file);
+}
+
+#16A34A:Return anomalies bitmask;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

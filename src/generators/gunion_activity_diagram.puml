@@ -1,0 +1,85 @@
+@startuml
+title gunion(): Merge Two Graphs into Their Union
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** gunion() walks both adjacency
+  lists in parallel, inserting edges into the output.
+  When multi=0, duplicate edges collapse to the
+  shorter length; when multi=1, parallels are kept.
+end note
+
+start
+
+partition "Validation" {
+  if (either graph null?) then (yes)
+    #DC2626:Set panic(missing_operand);
+    stop
+  endif
+}
+
+partition "Graph Allocation" {
+  :gb_new_graph(g.n);
+  if (allocation failed?) then (yes)
+    #DC2626:Set panic(no_room);
+    stop
+  endif
+  :Copy vertex names from g;
+}
+
+partition "Edge Merging" {
+  repeat
+    :Scan arcs from graph g;
+    if (duplicate in output?) then (yes)
+      if (multi mode?) then (yes)
+        :Keep parallel edge;
+      else (no)
+        :Keep shorter length;
+      endif
+    else (no)
+      :Insert arc or edge;
+    endif
+
+    :Scan arcs from graph gg;
+    if (duplicate in output?) then (yes)
+      if (multi mode?) then (yes)
+        :Keep parallel edge;
+      else (no)
+        :Keep shorter length;
+      endif
+    else (no)
+      :Insert arc or edge;
+    endif
+  repeat while (more vertices?) is (yes)
+  :Clear temporary links;
+}
+
+if (allocation fault?) then (yes)
+  #DC2626:gb_recycle(graph)\nSet panic;
+  stop
+endif
+
+#16A34A:Return union Graph*;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

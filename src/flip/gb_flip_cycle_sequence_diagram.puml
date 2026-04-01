@@ -1,0 +1,47 @@
+@startuml
+title gb_flip_cycle(): Sequence for PRNG State-Array Refresh
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Ptr
+  **Key message:** gb_flip_cycle applies the subtractive
+  recurrence A[i] = mod_diff(A[i], A[j]) in two sweeps
+  over indices 1..55, then resets the consumption pointer
+  so gb_next_rand can draw 55 more values.
+end note
+
+actor Caller
+participant "gb_flip_cycle" as Cycle
+participant "State A[56]" as State
+participant "Pointer\ngb_fptr" as Ptr
+
+Caller -> Cycle: gb_flip_cycle()
+activate Cycle
+
+== Primary Sweep (ii=1..24, jj=32..55) ==
+loop ii = 1 to 24, jj = 32 to 55
+  Cycle -> State: A[ii] = mod_diff(A[ii], A[jj])
+end
+
+== Wraparound Sweep (ii=25..55, jj=1..31) ==
+loop ii = 25 to 55, jj = 1 to 31
+  Cycle -> State: A[ii] = mod_diff(A[ii], A[jj])
+end
+
+Cycle -> Ptr: gb_fptr = &A[54]
+Cycle --> Caller: A[55]
+deactivate Cycle
+@enduml

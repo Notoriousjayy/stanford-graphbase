@@ -1,0 +1,69 @@
+@startuml
+title Dijkstra's Shortest-Path Algorithm: Relaxation Loop with Pluggable Priority Queue
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** The algorithm relaxes outgoing arcs
+  of the nearest unsettled vertex, using enqueue/requeue
+  to maintain the priority queue, until the target is
+  settled or the queue is exhausted.
+end note
+
+start
+
+partition "Setup" {
+  if (heuristic function null?) then (yes)
+    :Default to zero heuristic;
+  endif
+  :Clear all vertex backlinks;
+  :Set source dist = 0;
+  :init_queue(0);
+  :current = source;
+}
+
+partition "Relaxation Loop" {
+  while (current \!= target?) is (yes)
+    :Scan outgoing arcs of current;
+    if (neighbor already visited?) then (yes)
+      if (shorter path found?) then (yes)
+        :Update backlink;
+        :requeue(neighbor, newDist);
+      endif
+    else (first visit)
+      :Compute heuristic h(v);
+      :Set backlink;
+      :enqueue(neighbor, dist + h);
+    endif
+    :del_min() from queue;
+    if (queue empty?) then (yes)
+      #DC2626:Return −1\n(target unreachable);
+      stop
+    endif
+    :current = extracted vertex;
+  endwhile (target settled)
+}
+
+#16A34A:Return shortest distance;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

@@ -1,0 +1,65 @@
+@startuml
+title random_bigraph(): Sequence for Random Bipartite Graph Construction
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, GraphAPI
+  **Key message:** random_bigraph() is a thin wrapper:
+  it builds combined from/to distributions that restrict
+  edges to cross partitions, delegates to random_graph(),
+  then marks the bipartite split index in the result.
+end note
+
+actor Caller
+participant "random_bigraph" as RBi
+participant "Temp Dist\nArea" as Temp
+participant "random_graph" as RGraph
+participant "Graph API" as GraphAPI
+
+Caller -> RBi: random_bigraph(n1, n2, m, ...)
+activate RBi
+
+== Validation ==
+RBi -> RBi: validate sizes and length bounds
+
+== Distribution Setup ==
+RBi -> Temp: allocate df[n1+n2] and dt[n1+n2]
+alt allocation failure
+  RBi -> Temp: free area
+  RBi --> Caller: NULL
+end
+RBi -> Temp: copy or synthesize dist1 (left)
+RBi -> Temp: copy or synthesize dist2 (right)
+
+note right of Temp
+  Distributions are constructed so
+  that from-dist covers left partition
+  and to-dist covers right partition,
+  preventing intra-partition edges.
+end note
+
+== Delegate to random_graph ==
+RBi -> RGraph: random_graph(n1+n2, m,\nmulti, self=0, df, dt, ...)
+RGraph --> RBi: Graph* / NULL
+alt graph created
+  RBi -> GraphAPI: mark bipartite split at n1
+end
+
+== Cleanup ==
+RBi -> Temp: free area
+RBi --> Caller: Graph*
+deactivate RBi
+@enduml

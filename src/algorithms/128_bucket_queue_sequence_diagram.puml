@@ -1,0 +1,71 @@
+@startuml
+title 128-Bucket Priority Queue: Interaction Sequence for Init, Enqueue, Requeue, and Del-Min
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, V
+  **Key message:** All operations route through a fixed
+  128-entry bucket array; master_key tracks the current
+  minimum to avoid full scans on every del_min.
+end note
+
+actor Caller
+participant "128-Bucket Queue" as BQ
+participant "Bucket Array\n[128 sentinels]" as Buckets
+participant "Vertex" as V
+
+== Initialization ==
+Caller -> BQ: init_128(d)
+activate BQ
+BQ -> BQ: master_key = d
+BQ -> Buckets: reset 128 sentinels
+BQ --> Caller: ready
+
+== Enqueue ==
+Caller -> BQ: enq_128(v, d)
+BQ -> BQ: bucket = d & 0x7F
+BQ -> V: set dist = d
+BQ -> Buckets: append to bucket
+BQ --> Caller: queued
+
+== Requeue ==
+Caller -> BQ: req_128(v, d)
+BQ -> Buckets: unlink from old bucket
+BQ -> BQ: bucket = d & 0x7F
+BQ -> V: set dist = d
+BQ -> Buckets: append to new bucket
+alt d < master_key
+  BQ -> BQ: master_key = d
+end
+BQ --> Caller: requeued
+
+note right of BQ
+  Lowering master_key ensures
+  the next del_min starts scanning
+  from the correct minimum.
+end note
+
+== Delete Minimum ==
+Caller -> BQ: del_128()
+BQ -> Buckets: scan from master_key
+alt vertex found
+  BQ -> Buckets: unlink node
+  BQ --> Caller: Vertex*
+else empty — no vertex found
+  BQ --> Caller: NULL
+end
+deactivate BQ
+@enduml

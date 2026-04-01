@@ -1,0 +1,70 @@
+@startuml
+title complement(): Sequence for Building Graph Complement
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Builder
+  **Key message:** For each source vertex, complement()
+  marks existing neighbors via a temporary flag, then
+  iterates all vertices and inserts edges only to
+  non-neighbors — an O(V²) scan per vertex.
+end note
+
+actor Caller
+participant "complement" as Comp
+participant "Input Graph" as G
+participant "Graph API" as GraphAPI
+participant "Neighbor\nMarker" as Marker
+participant "Edge Builder" as Builder
+
+Caller -> Comp: complement(g, copy, self, directed)
+activate Comp
+== Validation & Allocation ==
+Comp -> G: validate source graph
+alt source present
+  Comp -> GraphAPI: gb_new_graph(g.n)
+  GraphAPI --> Comp: Graph* / NULL
+  alt graph created
+    Comp -> GraphAPI: copy vertex names
+
+    == Complement Edge Scan ==
+    loop each source vertex u
+      Comp -> Marker: mark all neighbors of u
+      alt directed
+        loop each candidate v
+          alt v not marked (non-neighbor)
+            Comp -> Builder: gb_new_arc(u, v, 1)
+          end
+        end
+      else undirected
+        loop each forward candidate v > u
+          alt v not marked (non-neighbor)
+            Comp -> Builder: gb_new_edge(u, v, 1)
+          end
+        end
+      end
+      Comp -> Marker: clear marks
+    end
+
+    Comp --> Caller: Graph* (complement)
+  else allocation failure
+    Comp --> Caller: NULL
+  end
+else missing operand
+  Comp --> Caller: NULL
+end
+deactivate Comp
+@enduml

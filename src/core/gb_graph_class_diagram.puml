@@ -1,0 +1,149 @@
+@startuml
+title Stanford GraphBase Core Data Model: Vertex–Arc–Graph Ownership and Memory Layout
+
+left to right direction
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontName Courier
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam roundcorner 12
+skinparam ArrowColor #4E5B6A
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam class {
+  BackgroundColor white
+  BorderColor #4E5B6A
+  FontColor black
+  StereotypeFontColor #4E5B6A
+}
+
+hide empty members
+
+note as KeyMsg
+  **Key message:** Graph owns a contiguous Vertex array
+  and arena-allocated Arc storage. Utility fields on every
+  record provide reusable scratch space for algorithms.
+end note
+
+class "gb_graph API" as GbGraphApi <<module>> {
+  +gb_alloc(n, s): char*
+  +gb_free(s): void
+  +gb_virgin_arc(): Arc*
+  +gb_new_graph(n): Graph*
+  +gb_new_arc(u, v, len): void
+  +gb_new_edge(u, v, len): void
+  +gb_save_string(s): char*
+  +switch_to_graph(g): void
+  +gb_recycle(g): void
+  +hash_in(v): void
+  +hash_out(s): Vertex*
+  +hash_setup(g): void
+  +hash_lookup(s, g): Vertex*
+}
+
+class "Runtime State" as GbGraphRuntime <<static>> {
+  +verbose: long
+  +panic_code: long
+  +gb_trouble_code: long
+  +extra_n: long = 4
+  --
+  -cur_graph: Graph*
+  -next_arc / bad_arc: Arc*
+  -next_string / bad_string: char*
+}
+
+class Graph <<struct>> {
+  +vertices: Vertex*
+  +n: long
+  +m: long
+  +id: char[161]
+  +util_types: char[15]
+  +data: Area
+  +aux_data: Area
+  +uu..zz: util
+}
+
+class Vertex <<struct>> {
+  +arcs: Arc*
+  +name: char*
+  +u..z: util
+}
+
+class Arc <<struct>> {
+  +tip: Vertex*
+  +next: Arc*
+  +len: long
+  +a, b: util
+}
+
+class util <<union>> {
+  +V: Vertex*
+  +A: Arc*
+  +G: Graph*
+  +S: char*
+  +I: long
+}
+
+class Area <<typedef>> {
+  Area[1]
+}
+
+class area_pointers <<struct>> {
+  +first: char*
+  +next: area_pointers*
+}
+
+Graph *-- "n + extra_n" Vertex : owns vertex array
+Vertex "1" --> "0..*" Arc : outgoing arcs
+Arc --> "1" Vertex : tip
+Graph o-- "1" Area : data
+Graph o-- "1" Area : aux_data
+Area o-- "0..*" area_pointers : block chain
+Graph ..> util
+Vertex ..> util
+Arc ..> util
+GbGraphApi ..> Graph
+GbGraphApi ..> Vertex
+GbGraphApi ..> Arc
+GbGraphApi ..> Area
+GbGraphApi ..> GbGraphRuntime : updates
+GbGraphRuntime ..> Graph : active context
+
+note right of Graph
+  Graph owns vertex storage and allocation
+  areas. Utility fields (uu..zz) cache
+  graph-specific working state.
+end note
+
+note right of Vertex
+  Hash support is layered onto utility
+  fields. hash_setup/hash_lookup use
+  semantic aliases (hash_head, hash_link)
+  without changing the Vertex layout.
+end note
+
+note bottom of Arc
+  Undirected edges are stored as a
+  consecutive pair of Arc records.
+  gb_new_edge increments m by 2
+  and wires one arc into each endpoint.
+end note
+
+note bottom of GbGraphRuntime
+  switch_to_graph persists allocation
+  cursors in Graph.ww/xx/yy/zz, then
+  restores the target graph's context.
+end note
+
+legend right
+  |= Symbol |= Meaning |
+  | <b>*--</b> | Composition (owned) |
+  | <b>--></b> | Pointer association |
+  | <b>..></b> | Dependency |
+endlegend
+
+@enduml

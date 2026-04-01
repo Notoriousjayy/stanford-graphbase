@@ -1,0 +1,93 @@
+@startuml
+title Stanford GraphBase I/O: Session State Machine for Checksummed File Input
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam dpi 180
+skinparam defaultFontName Courier
+skinparam linetype ortho
+skinparam roundcorner 12
+skinparam ArrowColor #4E5B6A
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam state {
+  BackgroundColor white
+  BorderColor #4E5B6A
+  FontColor black
+  AttributeFontColor black
+}
+
+hide empty description
+
+note as KeyMsg
+  **Key message:** The I/O module enforces a strict
+  session lifecycle — open → read → close — with
+  checksummed validation at both header and footer,
+  ensuring data integrity on every load.
+end note
+
+[*] --> Closed
+
+state Closed : No file open
+state RawOpening : fopen in progress
+state HeaderValidation : Parsing 4 header lines
+state RawReady : Raw mode; buffer filled
+state Reading : Consuming data lines
+state EndOfData : All lines consumed
+state CloseValidation : Footer + checksum check
+state "Open\nFailed" as OpenFailed #FECACA : fopen or header error
+state "Close\nError" as CloseError #FECACA : Validation mismatch
+
+Closed --> RawOpening : gb_raw_open(f) /\ninit icode map
+RawOpening --> RawReady : fopen OK /\nio_errors=0; fill_buf()
+RawOpening --> OpenFailed : fopen fails /\nio_errors |= cant_open_file
+OpenFailed --> Closed : caller handles error
+
+Closed --> HeaderValidation : gb_open(f) /\ncall gb_raw_open
+HeaderValidation --> OpenFailed : raw open fails\nor bad header line
+HeaderValidation --> Reading : header valid /\nparse tot_lines + final_magic
+
+RawReady --> Reading : caller reads first char
+Reading --> Reading : gb_char / gb_backup /\ngb_digit / gb_number /\ngb_string / gb_newline
+Reading --> EndOfData : gb_eof or\nline_no > tot_lines
+
+RawReady --> Closed : gb_raw_close /\nfclose; return magic
+Reading --> Closed : gb_raw_close /\nfclose; return magic
+
+EndOfData --> CloseValidation : gb_close /\nread final line
+Reading --> CloseValidation : gb_close /\nforce final validation
+Closed --> CloseError : gb_close with\nno file open
+
+CloseValidation --> Closed : footer + checksum\n+ line count all valid
+CloseValidation --> CloseError : bad_last_line or\nfclose fails or\nwrong line count or\nchecksum mismatch
+CloseError --> Closed : caller inspects\nio_errors
+
+Closed --> [*] : session complete
+
+note right of RawReady
+  Raw mode is ready after the first
+  buffer fill. No header validation
+  has occurred.
+end note
+
+note right of HeaderValidation
+  Structured open requires four lines:
+  file banner, two comments, and
+  checksum parameters.
+end note
+
+note right of Reading
+  fill_buf normalizes each line to
+  end with '\n\0' and trims trailing
+  blanks. Only non-comment data lines
+  contribute to the running checksum.
+end note
+
+legend right
+  |= Color |= Meaning |
+  | <#FFFFFF> White | Normal state |
+  | <#FECACA> Red | Error state |
+  | Transition labels | trigger / effect |
+endlegend
+
+@enduml

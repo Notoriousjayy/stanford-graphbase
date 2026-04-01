@@ -1,0 +1,71 @@
+@startuml
+title save_graph(): Sequence for Graph Serialization
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Checksum
+  **Key message:** save_graph pipelines each record
+  through a Formatter → Buffer → File chain, computing
+  a running checksum on every flushed line so the
+  file's integrity can be verified on restore.
+end note
+
+actor Caller
+participant "save_graph" as Save
+participant "Graph" as Graph
+participant "Formatter" as Fmt
+participant "Buffer" as Buffer
+participant "File" as File
+participant "Checksum" as Checksum
+
+Caller -> Save: save_graph(g, filename)
+activate Save
+
+== Validation & File Setup ==
+Save -> Graph: validate graph and locate arc span
+Save -> File: fopen(filename, "wb")
+alt open failure
+  Save --> Caller: −2
+end
+Save -> File: write header line
+
+== Graph Record ==
+Save -> Fmt: prepare id and graph fields
+Save -> Buffer: move_item → flushout
+Buffer -> Checksum: update checksum
+
+== Vertex Records ==
+Save -> File: write "* Vertices"
+loop each vertex
+  Save -> Fmt: translate vertex fields
+  Save -> Buffer: move_item → flushout
+  Buffer -> Checksum: update checksum
+end
+
+== Arc Records ==
+Save -> File: write "* Arcs"
+loop each arc
+  Save -> Fmt: translate arc fields
+  Save -> Buffer: move_item → flushout
+  Buffer -> Checksum: update checksum
+end
+
+== Finalize ==
+Save -> File: write "* Checksum" + magic
+Save -> File: fclose()
+Save --> Caller: anomalies bitmask
+deactivate Save
+@enduml

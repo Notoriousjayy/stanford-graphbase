@@ -1,0 +1,71 @@
+@startuml
+title random_lengths(): Sequence for Random Edge-Weight Assignment
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Arc
+  **Key message:** random_lengths() walks every arc,
+  sampling lengths from PRNG (uniform or alias-table),
+  and copies lengths to paired arcs in undirected graphs
+  to maintain edge symmetry.
+end note
+
+actor Caller
+participant "random_lengths" as RLen
+participant "PRNG" as PRNG
+participant "Walker" as Walker
+participant "Graph" as Graph
+participant "Arc" as Arc
+
+Caller -> RLen: random_lengths(g, directed,\nmin, max, dist, seed)
+activate RLen
+== Validation & Setup ==
+RLen -> Graph: validate graph
+alt graph present
+  RLen -> PRNG: gb_init_rand(seed)
+  alt distribution present
+    RLen -> RLen: validate weights
+    RLen -> Walker: walker(...dist...)
+    Walker --> RLen: alias table
+  end
+  RLen -> Graph: update compound id
+
+  == Length Assignment ==
+  loop each vertex, each arc
+    alt undirected back-edge
+      RLen -> Arc: copy length from paired arc
+    else assign new length
+      alt distribution present
+        RLen -> PRNG: gb_next_rand()
+        PRNG --> RLen: raw bits
+        RLen -> RLen: look up alias table
+      else uniform
+        RLen -> PRNG: gb_unif_rand(range)
+        PRNG --> RLen: offset
+      end
+      RLen -> Arc: write len = min + offset
+      alt self-loop twin
+        RLen -> Arc: copy twin len
+      end
+    end
+  end
+
+  RLen --> Caller: 0 (success)
+else missing operand
+  RLen --> Caller: error code
+end
+deactivate RLen
+@enduml

@@ -1,0 +1,71 @@
+@startuml
+title gunion(): Sequence for Merging Two Graphs
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam LifeLineBorderColor #334155
+skinparam LifeLineBackgroundColor #F8FAFC
+skinparam ParticipantBorderColor #334155
+skinparam ParticipantBackgroundColor #EEF4FA
+skinparam ParticipantFontStyle bold
+skinparam ActorBorderColor #334155
+skinparam ActorBackgroundColor #EEF4FA
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+hide footbox
+
+note over Caller, Builder
+  **Key message:** gunion() iterates vertex-by-vertex,
+  merging adjacency lists from both inputs. The merge
+  logic handles duplicate detection and multi-edge policy,
+  delegating final edge creation to the Graph API.
+end note
+
+actor Caller
+participant "gunion" as UnionAlg
+participant "Graph g" as G1
+participant "Graph gg" as G2
+participant "Graph API" as GraphAPI
+participant "Merge Logic" as Merge
+participant "Edge Builder" as Builder
+
+Caller -> UnionAlg: gunion(g, gg, multi, directed)
+activate UnionAlg
+== Validation ==
+UnionAlg -> G1: validate g
+UnionAlg -> G2: validate gg
+alt both present
+  UnionAlg -> GraphAPI: gb_new_graph(g.n)
+  GraphAPI --> UnionAlg: Graph* / NULL
+  alt graph created
+    UnionAlg -> GraphAPI: copy names from g
+    == Edge Merging ==
+    loop each vertex index
+      UnionAlg -> Merge: scan g adjacency
+      loop each candidate from g
+        alt duplicate and not multi
+          UnionAlg -> Merge: keep min length
+        else new or multi
+          UnionAlg -> Builder: gb_new_arc / gb_new_edge
+        end
+      end
+      UnionAlg -> Merge: scan gg adjacency
+      loop each candidate from gg
+        alt duplicate and not multi
+          UnionAlg -> Merge: keep min length
+        else new or multi
+          UnionAlg -> Builder: gb_new_arc / gb_new_edge
+        end
+      end
+    end
+    UnionAlg --> Caller: Graph* (union)
+  else allocation failure
+    UnionAlg --> Caller: NULL
+  end
+else missing operand
+  UnionAlg --> Caller: NULL
+end
+deactivate UnionAlg
+@enduml

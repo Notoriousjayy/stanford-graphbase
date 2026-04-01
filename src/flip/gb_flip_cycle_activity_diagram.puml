@@ -1,0 +1,57 @@
+@startuml
+title gb_flip_cycle(): Refresh the 55-Element PRNG State Array
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** gb_flip_cycle performs two
+  mod_diff sweeps over the A[56] state array —
+  a primary sweep and a wraparound sweep — then
+  resets the output pointer to A[54].
+end note
+
+start
+
+partition "Primary Sweep" {
+  :Set ii = 1, jj = 32;
+  repeat
+    :A[ii] = mod_diff(A[ii], A[jj]);
+    :Advance ii, jj;
+  repeat while (jj ≤ 55?) is (yes)
+}
+
+partition "Wraparound Sweep" {
+  :Reset jj = 1;
+  repeat
+    :A[ii] = mod_diff(A[ii], A[jj]);
+    :Advance ii, jj;
+  repeat while (ii ≤ 55?) is (yes)
+}
+
+partition "Reset Pointer" {
+  :gb_fptr = &A[54];
+}
+
+#16A34A:Return A[55];
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml

@@ -1,0 +1,66 @@
+@startuml
+title 128-Bucket Priority Queue: O(1) Enqueue with Bucket-Scan Minimum Extraction
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam DefaultFontName Arial
+skinparam DefaultFontSize 13
+skinparam ArrowColor #334155
+skinparam ActivityBackgroundColor #F8FAFC
+skinparam ActivityBorderColor #334155
+skinparam ActivityEndColor #16A34A
+skinparam DiamondBackgroundColor #EAF2F8
+skinparam DiamondBorderColor #334155
+skinparam NoteBackgroundColor #FFFBEA
+skinparam NoteBorderColor #94A3B8
+skinparam PartitionBackgroundColor #F1F5F9
+skinparam PartitionBorderColor #CBD5E1
+
+note right
+  **Key message:** The 128-bucket queue achieves O(1)
+  enqueue/requeue by hashing distances into fixed
+  buckets; del_min scans forward from a cached master key.
+  Requires arc lengths < 128.
+end note
+
+start
+
+partition "Initialization" {
+  :Init 128 bucket sentinels;
+  :Set master_key = d;
+}
+
+partition "Queue Operations" {
+  repeat
+    if (operation type?) then (enqueue)
+      :Compute bucket index\n(key & 0x7F);
+      :Append vertex to bucket;
+    elseif (operation type?) then (requeue)
+      :Unlink vertex from old bucket;
+      :Reinsert into new bucket;
+      if (new key < master_key?) then (yes)
+        :Lower master_key;
+      endif
+    else (del_min)
+      :Scan buckets from master_key;
+      if (vertex found?) then (yes)
+        :Advance master_key;
+        :Detach and return vertex;
+      else (no)
+        #DC2626:Return NULL;
+        detach
+      endif
+    endif
+  repeat while (more queue operations?) is (yes)
+}
+
+#16A34A:Queue drained;
+stop
+
+legend right
+  |= Symbol |= Meaning |
+  | <#F8FAFC> Action | Normal step |
+  | <#EAF2F8> Diamond | Decision |
+  | <#16A34A> (end) | Success |
+  | <#DC2626> (end) | Error / abort |
+endlegend
+@enduml
