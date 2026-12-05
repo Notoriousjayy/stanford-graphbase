@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 
 /* ── Global variables ──────────────────────────────────────────────── */
 
@@ -67,51 +68,60 @@ void gb_free(Area s)
 
 #define arcs_per_block 102
 
+static Arc *reserve_arcs(long count)
+{
+    Arc *result;
+    if (cur_graph == &dummy_graph || cur_graph == NULL) {
+        gb_trouble_code |= 2;
+        return NULL;
+    }
+    if (!next_arc || bad_arc - next_arc < count) {
+        next_arc = gb_typed_alloc(arcs_per_block, Arc, cur_graph->data);
+        if (!next_arc) {
+            bad_arc = NULL;
+            return NULL;
+        }
+        bad_arc = next_arc + arcs_per_block;
+    }
+    result = next_arc;
+    next_arc += count;
+    return result;
+}
+
 Arc *gb_virgin_arc(void)
 {
-    register Arc *cur_arc = next_arc;
-    if (cur_arc == bad_arc) {
-        cur_arc = gb_typed_alloc(arcs_per_block, Arc, cur_graph->data);
-        if (cur_arc == NULL)
-            cur_arc = dummy_arc;
-        else {
-            next_arc = cur_arc + 1;
-            bad_arc  = cur_arc + arcs_per_block;
-        }
-    } else {
-        next_arc++;
-    }
-    return cur_arc;
+    Arc *a = reserve_arcs(1);
+    return a ? a : dummy_arc;
 }
 
 Graph *gb_new_graph(long n)
 {
-    cur_graph = (Graph *)calloc(1, sizeof(Graph));
-    if (cur_graph) {
-        cur_graph->vertices = gb_typed_alloc(n + extra_n, Vertex,
-                                             cur_graph->data);
-        if (cur_graph->vertices) {
-            Vertex *p;
-            cur_graph->n = n;
-            for (p = cur_graph->vertices + n + extra_n - 1;
-                 p >= cur_graph->vertices; p--)
-                p->name = null_string;
-            sprintf(cur_graph->id, "gb_new_graph(%ld)", n);
-            strcpy(cur_graph->util_types, "ZZZZZZZZZZZZZZ");
-        } else {
-            free((char *)cur_graph);
-            cur_graph = NULL;
-        }
-    }
-    next_arc = bad_arc = NULL;
-    next_string = bad_string = NULL;
+    Graph *g;
+    long i;
     gb_trouble_code = 0;
-    return cur_graph;
+    if (n < 0 || extra_n < 0 || n > LONG_MAX - extra_n ||
+        n + extra_n <= 0 ||
+        (unsigned long)(n + extra_n) > (unsigned long)LONG_MAX / sizeof(Vertex)) {
+        gb_trouble_code = 2;
+        return NULL;
+    }
+    g = calloc(1, sizeof *g);
+    if (!g) { gb_trouble_code = 1; return NULL; }
+    g->vertices = gb_typed_alloc(n + extra_n, Vertex, g->data);
+    if (!g->vertices) { free(g); return NULL; }
+    g->n = n;
+    for (i = 0; i < n + extra_n; ++i)
+        g->vertices[i].name = null_string;
+    snprintf(g->id, sizeof g->id, "gb_new_graph(%ld)", n);
+    strcpy(g->util_types, "ZZZZZZZZZZZZZZ");
+    switch_to_graph(g);
+    return g;
 }
 
 void gb_new_arc(Vertex *u, Vertex *v, long len)
 {
-    register Arc *cur_arc = gb_virgin_arc();
+    register Arc *cur_arc = reserve_arcs(1);
+    if (!cur_arc) return;
     cur_arc->tip  = v;
     cur_arc->next = u->arcs;
     cur_arc->len  = len;
@@ -121,8 +131,18 @@ void gb_new_arc(Vertex *u, Vertex *v, long len)
 
 void gb_new_edge(Vertex *u, Vertex *v, long len)
 {
-    register Arc *cur_arc = gb_virgin_arc();
-    if (cur_arc != dummy_arc) next_arc++;
+    register Arc *cur_arc = reserve_arcs(2);
+    if (!cur_arc) return;
+    if (u == v) {
+        cur_arc->tip = u;
+        cur_arc->next = cur_arc + 1;
+        (cur_arc+1)->tip = u;
+        (cur_arc+1)->next = u->arcs;
+        u->arcs = cur_arc;
+        cur_arc->len = (cur_arc+1)->len = len;
+        cur_graph->m += 2;
+        return;
+    }
     if (u < v) {
         cur_arc->tip = v;        cur_arc->next = u->arcs;
         (cur_arc+1)->tip = u;    (cur_arc+1)->next = v->arcs;
@@ -145,8 +165,12 @@ char *gb_save_string(char *s)
     register long len;
     while (*p++) ;
     len = p - s;
+    if (cur_graph == &dummy_graph || cur_graph == NULL) {
+        gb_trouble_code |= 2;
+        return null_string;
+    }
     p = next_string;
-    if (p + len > bad_string) {
+    if (!p || len > bad_string - p) {
         long size = string_block_size;
         if (len > size) size = len;
         p = gb_alloc(size, cur_graph->data);
@@ -161,18 +185,23 @@ char *gb_save_string(char *s)
 
 void switch_to_graph(Graph *g)
 {
-    cur_graph->ww.A = next_arc;    cur_graph->xx.A = bad_arc;
-    cur_graph->yy.S = next_string; cur_graph->zz.S = bad_string;
-    cur_graph = (g ? g : &dummy_graph);
-    next_arc    = cur_graph->ww.A; bad_arc    = cur_graph->xx.A;
-    next_string = cur_graph->yy.S; bad_string = cur_graph->zz.S;
-    cur_graph->ww.A = NULL;  cur_graph->xx.A = NULL;
-    cur_graph->yy.S = NULL;  cur_graph->zz.S = NULL;
+    if (cur_graph != &dummy_graph && cur_graph != NULL) {
+        cur_graph->allocator_next_arc = next_arc;
+        cur_graph->allocator_end_arc = bad_arc;
+        cur_graph->allocator_next_string = next_string;
+        cur_graph->allocator_end_string = bad_string;
+    }
+    cur_graph = g ? g : &dummy_graph;
+    next_arc = cur_graph->allocator_next_arc;
+    bad_arc = cur_graph->allocator_end_arc;
+    next_string = cur_graph->allocator_next_string;
+    bad_string = cur_graph->allocator_end_string;
 }
 
 void gb_recycle(Graph *g)
 {
-    if (g) {
+    if (g && g != &dummy_graph) {
+        if (g == cur_graph) switch_to_graph(NULL);
         gb_free(g->data);
         gb_free(g->aux_data);
         free((char *)g);

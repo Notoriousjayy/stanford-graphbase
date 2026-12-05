@@ -61,6 +61,9 @@ typedef struct graph_struct {
     Area    data;
     Area    aux_data;
     util uu, vv, ww, xx, yy, zz;
+    /* Internal allocation cursors; never serialized as utility fields. */
+    Arc *allocator_next_arc, *allocator_end_arc;
+    char *allocator_next_string, *allocator_end_string;
 } Graph;
 
 /* ── Panic / error codes ───────────────────────────────────────────── */

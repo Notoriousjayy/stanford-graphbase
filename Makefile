@@ -1,71 +1,43 @@
-# ──────────────────────────────────────────────────────────────────────
-#  Stanford GraphBase — C Implementation
-#  Makefile (per-module build)
-# ──────────────────────────────────────────────────────────────────────
-
-CC       = gcc
-CFLAGS   = -O2 -Wall -std=c99
-LDFLAGS  = -lm
-AR       = ar
-ARFLAGS  = rcs
-
-# ── Source modules ───────────────────────────────────────────────────
-MODULES  = gb_graph gb_io gb_flip gb_sort gb_basic gb_rand gb_dijk gb_save
-OBJS     = $(MODULES:=.o)
-HEADERS  = $(MODULES:=.h)
-
-LIB      = libgraphbase.a
-TEST_BIN = test_graphbase
-EXAMPLE  = gb_example
-
-# ── Default ──────────────────────────────────────────────────────────
-all: $(LIB) $(TEST_BIN)
-
-# ── Static library ───────────────────────────────────────────────────
-$(LIB): $(OBJS)
-	$(AR) $(ARFLAGS) $@ $^
-
-# ── Compilation rules ────────────────────────────────────────────────
-gb_graph.o: gb_graph.c gb_graph.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_io.o: gb_io.c gb_io.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_flip.o: gb_flip.c gb_flip.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_sort.o: gb_sort.c gb_sort.h gb_flip.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_basic.o: gb_basic.c gb_basic.h gb_graph.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_rand.o: gb_rand.c gb_rand.h gb_graph.h gb_flip.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_dijk.o: gb_dijk.c gb_dijk.h gb_graph.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-gb_save.o: gb_save.c gb_save.h gb_graph.h gb_io.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-# ── Test suite ───────────────────────────────────────────────────────
-$(TEST_BIN): test_graphbase.c $(LIB) $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ test_graphbase.c $(LIB) $(LDFLAGS)
-
-test: $(TEST_BIN)
-	./$(TEST_BIN)
-
-# ── Example program ─────────────────────────────────────────────────
-$(EXAMPLE): example.c $(LIB) $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ example.c $(LIB) $(LDFLAGS)
-
+CC ?= cc
+AR ?= ar
+CPPFLAGS += -Iinclude
+CFLAGS ?= -O2
+WARNINGS ?= -Wall -Wextra -Wpedantic
+CSTD = -std=c99
+LDLIBS += -lm
+BUILD ?= build/release
+SOURCES := src/core/gb_graph.c src/io/gb_io.c src/flip/gb_flip.c src/algorithms/gb_sort.c src/basic/gb_basic.c src/generators/gb_rand.c src/dijk/gb_dijk.c src/io/gb_save.c
+OBJECTS := $(SOURCES:%.c=$(BUILD)/%.o)
+LIB := $(BUILD)/libgraphbase.a
+TEST := $(BUILD)/test_graphbase
+REGRESSION := $(BUILD)/test_core_regression
+EXAMPLE := $(BUILD)/gb_example
+.PHONY: all test regression run-example clean debug release sanitize
+all: $(LIB) $(TEST) $(REGRESSION)
+$(BUILD)/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CSTD) $(WARNINGS) $(CFLAGS) -MMD -MP -c $< -o $@
+$(LIB): $(OBJECTS)
+	$(AR) rcs $@ $^
+$(TEST): $(BUILD)/src/core/test_graphbase.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+$(REGRESSION): $(BUILD)/tests/regression/test_core.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+$(EXAMPLE): $(BUILD)/src/application/example.o $(LIB)
+	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+test: $(TEST) $(REGRESSION)
+	$(REGRESSION)
+	$(TEST)
+regression: $(REGRESSION)
+	$(REGRESSION)
 run-example: $(EXAMPLE)
-	./$(EXAMPLE)
-
-# ── Housekeeping ─────────────────────────────────────────────────────
+	$(EXAMPLE)
+debug:
+	$(MAKE) BUILD=build/debug CFLAGS="-O0 -g" all
+release:
+	$(MAKE) BUILD=build/release CFLAGS="-O2" all
+sanitize:
+	$(MAKE) BUILD=build/sanitize CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" test
 clean:
-	rm -f $(OBJS) $(LIB) $(TEST_BIN) $(EXAMPLE)
-
-.PHONY: all test run-example clean
+	rm -rf build
+-include $(OBJECTS:.o=.d) $(BUILD)/src/core/test_graphbase.d $(BUILD)/tests/regression/test_core.d $(BUILD)/src/application/example.d
