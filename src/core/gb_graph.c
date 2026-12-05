@@ -208,27 +208,65 @@ void gb_recycle(Graph *g)
     }
 }
 
+/* Append bounded text without forming an out-of-range pointer. */
+static size_t append_id(char *dst, size_t used, const char *src, size_t limit)
+{
+    size_t n = 0;
+    while (n < limit && used < ID_FIELD_SIZE - 1 && src[n]) {
+        dst[used++] = src[n++];
+    }
+    dst[used] = '\0';
+    return used;
+}
+
 void make_compound_id(Graph *g, char *s1, Graph *gg, char *s2)
 {
-    int avail = ID_FIELD_SIZE - (int)strlen(s1) - (int)strlen(s2);
-    char tmp[ID_FIELD_SIZE];
-    strcpy(tmp, gg->id);
-    if ((int)strlen(tmp) < avail)
-        sprintf(g->id, "%s%s%s", s1, tmp, s2);
-    else
-        sprintf(g->id, "%s%.*s...)%s", s1, avail - 5, tmp, s2);
+    char result[ID_FIELD_SIZE] = {0};
+    size_t used = append_id(result, 0, s1, ID_FIELD_SIZE - 1);
+    size_t tail = strlen(s2), available = ID_FIELD_SIZE - 1 - used;
+    if (tail > available) tail = available;
+    available -= tail;
+    if (strlen(gg->id) > available && available >= 4) {
+        used = append_id(result, used, gg->id, available - 4);
+        used = append_id(result, used, "...)", 4);
+    } else {
+        used = append_id(result, used, gg->id, available);
+    }
+    append_id(result, used, s2, tail);
+    memcpy(g->id, result, sizeof result);
 }
 
 void make_double_compound_id(Graph *g, char *s1, Graph *gg,
                              char *s2, Graph *ggg, char *s3)
 {
-    int avail = ID_FIELD_SIZE - (int)strlen(s1) -
-                (int)strlen(s2) - (int)strlen(s3);
-    if ((int)strlen(gg->id) + (int)strlen(ggg->id) < avail)
-        sprintf(g->id, "%s%s%s%s%s", s1, gg->id, s2, ggg->id, s3);
-    else
-        sprintf(g->id, "%s%.*s...)%s%.*s...)%s",
-                s1, avail/2 - 5, gg->id, s2, (avail-9)/2, ggg->id, s3);
+    char result[ID_FIELD_SIZE] = {0};
+    size_t used = append_id(result, 0, s1, ID_FIELD_SIZE - 1);
+    size_t remaining = ID_FIELD_SIZE - 1 - used;
+    size_t middle = strlen(s2), tail = strlen(s3);
+    size_t first, second, n1 = strlen(gg->id), n2 = strlen(ggg->id);
+    if (middle > remaining) middle = remaining;
+    remaining -= middle;
+    if (tail > remaining) tail = remaining;
+    remaining -= tail;
+    if (n1 <= remaining && n2 <= remaining - n1) {
+        first = n1; second = n2;
+    } else {
+        first = remaining / 2;
+        if (n1 < first) first = n1;
+        second = remaining - first;
+        if (n2 < second) { second = n2; first = remaining - second; }
+    }
+    if (n1 > first && first >= 4) {
+        used = append_id(result, used, gg->id, first - 4);
+        used = append_id(result, used, "...)", 4);
+    } else used = append_id(result, used, gg->id, first);
+    used = append_id(result, used, s2, middle);
+    if (n2 > second && second >= 4) {
+        used = append_id(result, used, ggg->id, second - 4);
+        used = append_id(result, used, "...)", 4);
+    } else used = append_id(result, used, ggg->id, second);
+    append_id(result, used, s3, tail);
+    memcpy(g->id, result, sizeof result);
 }
 
 /* ── Hash table ────────────────────────────────────────────────────── */

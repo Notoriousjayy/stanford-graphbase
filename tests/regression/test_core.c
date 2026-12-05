@@ -29,6 +29,19 @@ int main(void)
     CHECK(strcmp(g->vertices->name,"first")==0);
     gb_new_arc(g->vertices,g->vertices+1,11);
     CHECK(g->m==106 && other->m==0);
+    strcpy(g->id,"a"); strcpy(other->id,"b");
+    make_compound_id(g,"copy(",g,")");
+    CHECK(strcmp(g->id,"copy(a)")==0);
+    make_double_compound_id(g,"union(",g,",",other,")");
+    CHECK(strcmp(g->id,"union(copy(a),b)")==0);
+    {
+        char large[500];
+        memset(large,'x',sizeof large-1); large[sizeof large-1]='\0';
+        make_compound_id(g,large,other,")");
+        CHECK(strlen(g->id)==ID_FIELD_SIZE-1);
+        make_double_compound_id(g,"union(",g,large,other,")");
+        CHECK(strlen(g->id)<=ID_FIELD_SIZE-1);
+    }
     gb_recycle(other);
     gb_recycle(g);
     CHECK(gb_new_graph(-1)==NULL);
