@@ -1,0 +1,3 @@
+# Repository engineering instructions
+
+Keep the original C99 API and mathematical semantics where practical. Treat legacy global state as non-thread-safe. Keep every regression and do not suppress diagnostics to pass a gate. Run Make and CMake builds, full tests and sanitizer checks; record observed results. Do not advance to algorithm expansion until original functionality passes stabilization gates. Update docs/engineering/technical-debt-register.md with evidence. Preserve upstream attribution; do not assert a new license without validation. Preserve existing PlantUML and LaTeX sources; when implementing documentation rendering, produce PNG and SVG, not JPEG.
